@@ -1,0 +1,4 @@
+{ "name": "pai-jogo", "private": true,
+  "scripts": { "db": "docker compose up -d mongo", "install:all": "npm --prefix server i && npm --prefix client i",
+    "dev:server": "npm --prefix server run dev", "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build", "start": "npm --prefix server start" } }

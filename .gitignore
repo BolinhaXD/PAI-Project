@@ -1,0 +1,19 @@
+# Dependências
+node_modules/
+
+# Variáveis de ambiente (nunca enviar segredos reais)
+.env
+.env.*
+!.env.example
+
+# Builds e caches
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Logs e sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
