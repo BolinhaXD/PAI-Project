@@ -17,7 +17,7 @@ Aplicação web full-stack com autenticação multi-método (registo tradicional
 ## Pré-requisitos
 
 - Node.js (v20 ou superior recomendado)
-- MongoDB a correr localmente ou URI de ligação (ex.: MongoDB Atlas)
+- MongoDB a correr localmente ou URI de ligação (ex.: MongoDB Atlas, Docker)
 - Credenciais OAuth 2.0 na Google Cloud Console (para testar o login com Google)
 
 ## Instalação e Configuração
