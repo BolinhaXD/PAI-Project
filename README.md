@@ -69,8 +69,16 @@ NODE_ENV=development
 APP_URL=http://localhost:5173
 RP_ID=localhost
 RP_ORIGIN=http://localhost:5173
+# Google OIDC 
 GOOGLE_CLIENT_ID=seu_client_id_aqui
 GOOGLE_CLIENT_SECRET=seu_client_secret_aqui
+# Envio de Email SMTP (recuperação de palavra-passe)
+SMTP_HOST=smtp.exemplo.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=teu-utilizador-smtp
+SMTP_PASS=tua-password-smtp
+MAIL_FROM="PAI Project <nao-responder@teudominio.pt>"
 ```
 
 ### 4. Configurar Credenciais Google OAuth 2.0 (Google OIDC)
