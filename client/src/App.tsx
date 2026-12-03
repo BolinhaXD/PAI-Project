@@ -40,6 +40,7 @@ export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const [errorBanner, setErrorBanner] = useState('')
+  const [resetToken, setResetToken] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
 
   useEffect(() => {
@@ -51,14 +52,17 @@ export function App() {
     const url = new URL(window.location.href)
     const googleStatus = url.searchParams.get('google')
     const googleError = url.searchParams.get('google_error')
+    const tokenFromUrl = url.searchParams.get('reset_token')
 
     if (googleStatus === 'linked') setNotice('Conta Google associada com sucesso.')
     if (googleStatus === 'logged_in') setNotice('Sessão iniciada com a Google.')
     if (googleError) setErrorBanner(GOOGLE_ERRORS[googleError] ?? 'Erro na autenticação com a Google.')
+    if (tokenFromUrl) setResetToken(tokenFromUrl)
 
-    if (googleStatus || googleError) {
+    if (googleStatus || googleError || tokenFromUrl) {
       url.searchParams.delete('google')
       url.searchParams.delete('google_error')
+      url.searchParams.delete('reset_token')
       window.history.replaceState({}, '', url.toString())
     }
 
@@ -147,6 +151,13 @@ export function App() {
           />
         ) : (
           <AuthForm
+            initialResetToken={resetToken}
+            onClearResetToken={() => setResetToken('')}
+            onResetSuccess={(msg) => {
+              setResetToken('')
+              setErrorBanner('')
+              setNotice(msg)
+            }}
             onAuth={(u) => {
               setErrorBanner('')
               setUser(u)
@@ -389,24 +400,178 @@ function Home({ user, onUserChange, onLogout }: {
           </ul>
         </div>
       </div>
+
+      <div className="rounded-xl border p-5 sm:p-6" style={cardStyle}>
+        <h2 className="font-semibold">Alterar palavra-passe</h2>
+        <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          Atualiza a palavra-passe da tua conta tradicional (mínimo de 8 caracteres).
+        </p>
+
+        <ChangePasswordForm />
+      </div>
     </section>
   )
 }
 
-function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const fieldStyle = {
+    backgroundColor: 'var(--bg-subtle)',
+    borderColor: 'var(--border-input)',
+    color: 'var(--text-main)',
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+
+    if (newPassword !== confirmPassword) {
+      setError('A nova palavra-passe e a confirmação não coincidem.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      await api.changePassword({ currentPassword, newPassword })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setNotice('Palavra-passe alterada com sucesso.')
+    } catch (err) {
+      setError((err as Error).message || 'Não foi possível alterar a palavra-passe.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-4 grid gap-3 sm:grid-cols-3">
+      <label className="block text-sm font-medium">
+        Palavra-passe atual
+        <input
+          type="password"
+          required
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          className={inputClass}
+          style={fieldStyle}
+        />
+      </label>
+
+      <label className="block text-sm font-medium">
+        Nova palavra-passe
+        <input
+          type="password"
+          required
+          minLength={8}
+          maxLength={128}
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          className={inputClass}
+          style={fieldStyle}
+        />
+      </label>
+
+      <label className="block text-sm font-medium">
+        Confirmar palavra-passe
+        <input
+          type="password"
+          required
+          minLength={8}
+          maxLength={128}
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          className={inputClass}
+          style={fieldStyle}
+        />
+      </label>
+
+      <div className="sm:col-span-3">
+        {error && (
+          <p role="alert" className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="mb-3 text-xs text-emerald-700 dark:text-emerald-300">
+            {notice}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className={primaryBtnClass}>
+          {busy ? 'A guardar…' : 'Guardar nova palavra-passe'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function AuthForm({
+  onAuth,
+  initialResetToken,
+  onClearResetToken,
+  onResetSuccess,
+}: {
+  onAuth: (u: User) => void
+  initialResetToken: string
+  onClearResetToken: () => void
+  onResetSuccess: (msg: string) => void
+}) {
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+    initialResetToken ? 'reset' : 'login',
+  )
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
+
+  useEffect(() => {
+    if (initialResetToken) {
+      setMode('reset')
+      setError('')
+      setInfo('')
+    }
+  }, [initialResetToken])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const email = String(f.get('email'))
-    const password = String(f.get('password'))
     setBusy(true)
     setError('')
+    setInfo('')
+
     try {
+      if (mode === 'forgot') {
+        const email = String(f.get('email'))
+        const res = await api.forgotPassword(email)
+        setInfo(res.message)
+        return
+      }
+
+      if (mode === 'reset') {
+        const newPassword = String(f.get('newPassword'))
+        const confirmPassword = String(f.get('confirmPassword'))
+        if (newPassword !== confirmPassword) {
+          setError('A nova palavra-passe e a confirmação não coincidem.')
+          return
+        }
+        await api.resetPassword({ token: initialResetToken, newPassword })
+        setMode('login')
+        onResetSuccess('Palavra-passe redefinida com sucesso. Já podes iniciar sessão.')
+        return
+      }
+
+      const email = String(f.get('email'))
+      const password = String(f.get('password'))
       onAuth(
         mode === 'login'
           ? await api.login({ email, password })
@@ -422,6 +587,7 @@ function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
   async function handlePasskeyLogin() {
     setPasskeyBusy(true)
     setError('')
+    setInfo('')
     try {
       const options = await api.passkeyLoginOptions()
       const authResp = await startAuthentication({ optionsJSON: options })
@@ -441,14 +607,39 @@ function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
     color: 'var(--text-main)',
   }
 
+  const title =
+    mode === 'register'
+      ? 'Criar conta'
+      : mode === 'forgot'
+        ? 'Recuperar palavra-passe'
+        : mode === 'reset'
+          ? 'Definir nova palavra-passe'
+          : 'Bem-vindo de volta'
+
+  const subtitle =
+    mode === 'register'
+      ? 'Preenche os teus dados para criar uma conta nova.'
+      : mode === 'forgot'
+        ? 'Indica o email da tua conta para receberes uma ligação de recuperação.'
+        : mode === 'reset'
+          ? 'Escolhe uma nova palavra-passe com pelo menos 8 caracteres.'
+          : 'Inicia sessão com email, Google ou Passkey.'
+
+  const submitLabel =
+    mode === 'register'
+      ? 'Criar conta'
+      : mode === 'forgot'
+        ? 'Enviar ligação de recuperação'
+        : mode === 'reset'
+          ? 'Guardar nova palavra-passe'
+          : 'Entrar'
+
   return (
     <section className="mx-auto w-full max-w-md rounded-xl border p-6 sm:p-8" style={cardStyle}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{reg ? 'Criar conta' : 'Bem-vindo de volta'}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1.5 text-sm" style={{ color: 'var(--text-muted)' }}>
-          {reg
-            ? 'Preenche os teus dados para criar uma conta nova.'
-            : 'Inicia sessão com email, Google ou Passkey.'}
+          {subtitle}
         </p>
       </div>
 
@@ -460,28 +651,80 @@ function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
           </label>
         )}
 
-        <label className="block text-sm font-medium">
-          Email
-          <input name="email" type="email" required autoComplete="email" className={inputClass} style={fieldStyle} />
-        </label>
+        {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
+          <label className="block text-sm font-medium">
+            Email
+            <input name="email" type="email" required autoComplete="email" className={inputClass} style={fieldStyle} />
+          </label>
+        )}
 
-        <label className="block text-sm font-medium">
-          Palavra-passe
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={reg ? 8 : undefined}
-            autoComplete={reg ? 'new-password' : 'current-password'}
-            className={inputClass}
-            style={fieldStyle}
-          />
-          {reg && (
-            <span className="mt-1 block text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
-              Mínimo de 8 caracteres.
+        {(mode === 'login' || mode === 'register') && (
+          <label className="block text-sm font-medium">
+            <span className="flex items-center justify-between">
+              <span>Palavra-passe</span>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot')
+                    setError('')
+                    setInfo('')
+                  }}
+                  className="text-xs font-medium underline hover:opacity-80 cursor-pointer"
+                  style={{ color: 'var(--accent-text)' }}
+                >
+                  Esqueceste-te da palavra-passe?
+                </button>
+              )}
             </span>
-          )}
-        </label>
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={reg ? 8 : undefined}
+              autoComplete={reg ? 'new-password' : 'current-password'}
+              className={inputClass}
+              style={fieldStyle}
+            />
+            {reg && (
+              <span className="mt-1 block text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
+                Mínimo de 8 caracteres.
+              </span>
+            )}
+          </label>
+        )}
+
+        {mode === 'reset' && (
+          <>
+            <label className="block text-sm font-medium">
+              Nova palavra-passe
+              <input
+                name="newPassword"
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                className={inputClass}
+                style={fieldStyle}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Confirmar nova palavra-passe
+              <input
+                name="confirmPassword"
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                className={inputClass}
+                style={fieldStyle}
+              />
+            </label>
+          </>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
@@ -489,12 +732,18 @@ function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
           </p>
         )}
 
+        {info && (
+          <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+            {info}
+          </p>
+        )}
+
         <button className={primaryBtnClass + ' w-full'} disabled={busy || passkeyBusy}>
-          {busy ? 'A processar…' : reg ? 'Criar conta' : 'Entrar'}
+          {busy ? 'A processar…' : submitLabel}
         </button>
       </form>
 
-      {!reg && (
+      {mode === 'login' && (
         <>
           <div className="relative my-6 flex items-center">
             <div className="grow border-t" style={{ borderColor: 'var(--border-card)' }} />
@@ -524,18 +773,37 @@ function AuthForm({ onAuth }: { onAuth: (u: User) => void }) {
       )}
 
       <p className="mt-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-        {reg ? 'Já tens conta?' : 'Ainda não tens conta?'}{' '}
-        <button
-          type="button"
-          className="font-medium underline hover:opacity-80 cursor-pointer"
-          style={{ color: 'var(--accent-text)' }}
-          onClick={() => {
-            setMode(reg ? 'login' : 'register')
-            setError('')
-          }}
-        >
-          {reg ? 'Entrar' : 'Criar conta'}
-        </button>
+        {mode === 'forgot' || mode === 'reset' ? (
+          <button
+            type="button"
+            className="font-medium underline hover:opacity-80 cursor-pointer"
+            style={{ color: 'var(--accent-text)' }}
+            onClick={() => {
+              if (mode === 'reset') onClearResetToken()
+              setMode('login')
+              setError('')
+              setInfo('')
+            }}
+          >
+            Voltar ao início de sessão
+          </button>
+        ) : (
+          <>
+            {reg ? 'Já tens conta?' : 'Ainda não tens conta?'}{' '}
+            <button
+              type="button"
+              className="font-medium underline hover:opacity-80 cursor-pointer"
+              style={{ color: 'var(--accent-text)' }}
+              onClick={() => {
+                setMode(reg ? 'login' : 'register')
+                setError('')
+                setInfo('')
+              }}
+            >
+              {reg ? 'Entrar' : 'Criar conta'}
+            </button>
+          </>
+        )}
       </p>
     </section>
   )

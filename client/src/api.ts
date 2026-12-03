@@ -37,4 +37,7 @@ export const api = {
   passkeyLoginOptions: () => call<any>('/auth/passkeys/login/options', 'POST'),
   passkeyLoginVerify: (response: unknown) => call<User>('/auth/passkeys/login/verify', 'POST', { response }),
   deletePasskey: (id: string) => call<void>(`/auth/passkeys/${encodeURIComponent(id)}`, 'DELETE'),
+  changePassword: (b: { currentPassword: string; newPassword: string }) => call<void>('/auth/change-password', 'POST', b),
+  forgotPassword: (email: string) => call<{ message: string }>('/auth/forgot-password', 'POST', { email }),
+  resetPassword: (b: { token: string; newPassword: string }) => call<void>('/auth/reset-password', 'POST', b),
 }

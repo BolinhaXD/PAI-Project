@@ -25,6 +25,15 @@ const sessionSchema = new Schema({
 }, { timestamps: true })
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }) // TTL: o MongoDB apaga as expiradas
 
+const passwordResetSchema = new Schema({
+  tokenHash: { type: String, required: true, unique: true },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  expiresAt: { type: Date, required: true },
+  usedAt: { type: Date, default: null },
+}, { timestamps: true })
+passwordResetSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+
 export const User = model('User', userSchema)
 export const Passkey = model('Passkey', passkeySchema)
 export const Session = model('Session', sessionSchema)
+export const PasswordResetToken = model('PasswordResetToken', passwordResetSchema)
